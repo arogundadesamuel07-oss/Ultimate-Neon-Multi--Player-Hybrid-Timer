@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Neon Multi-Player Hybrid Timer</title>
+
+<!-- favicon (web logo)-->
+<link rel="icon" type="image/png" href="image.png">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+
+.logo{
+  position: absolute
+  top: 10px;
+  right: 10px;
+  width: 100px;
+  height: 100px;
+  border-radius: 50%; /* Makes it round */
+  object-fit: cover;  /* Keeps image nicely cropped */
+}
+/* Animated background gradient */
+body {
+  margin:0; padding:0;
+  font-family:'Inter',sans-serif;
+  display:flex; flex-direction:column; align-items:center; 
+  min-height:100vh;
+  background: linear-gradient(-45deg,#0f0c29,#302b63,#24243e,#1f1c2c);
+  background-size:400% 400%;
+  animation: gradientBG 14s ease infinite;
+  color:#fff;
+}
+@keyframes gradientBG {
+  0%{background-position:0% 50%;}
+  50%{background-position:100% 50%;}
+  100%{background-position:0% 50%;}
+}
+
+h1 {
+  margin:20px; 
+  font-size:2.3rem; 
+  text-shadow:0 0 18px #0ff;
+  text-align:center;
+}
+
+.player-container{
+  display:flex; flex-wrap:wrap; justify-content:center; 
+  gap:20px; width:100%;
+}
+
+.player-card {
+  background:rgba(0,0,0,0.25); 
+  border-radius:15px; 
+  padding:15px;
+  width:260px;
+  box-shadow:0 0 20px #0ff inset, 0 0 30px #0ff;
+  position:relative;
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+.player-card:hover{
+  transform:scale(1.05); 
+  box-shadow:0 0 40px #0ff inset, 0 0 50px #0ff;
+}
+
+.timer-text{
+  font-size:2rem;
+  text-align:center;
+  margin:10px 0;
+  font-weight:bold;
+  text-shadow:0 0 8px #0ff;
+}
+
+button{
+  padding:10px 18px; margin:5px;
+  border:none; border-radius:12px;
+  cursor:pointer; font-weight:bold;
+  transition:all 0.3s;
+  background:#111; 
+  color:#0ff;
+  text-shadow:0 0 5px #0ff;
+}
+button:hover{
+  transform:scale(1.05);
+  box-shadow:0 0 15px #0ff, 0 0 30px #0ff inset;
+}
+
+.delete-btn{
+  background:#300; 
+  color:#f33;
+  text-shadow:0 0 5px #f33;
+}
+.delete-btn:hover{
+  box-shadow:0 0 20px #f33;
+}
+
+.control-all-btn{
+  margin:10px;
+  padding:12px 20px;
+  border-radius:15px;
+  font-size:1.1rem;
+  background:#111;
+  color:#0ff;
+  text-shadow:0 0 10px #0ff;
+  cursor:pointer;
+}
+.control-all-btn:hover{
+  box-shadow:0 0 25px #0ff;
+  transform:scale(1.05);
+}
+
+input,textarea{
+  padding:5px;
+  margin:3px;
+  border-radius:8px;
+  border:none;
+  width:100%;
+}
+
+.laps-list{
+  list-style:none;
+  padding-left:15px;
+  max-height:100px;
+  overflow-y:auto;
+}
+
+.leaderboard{
+  margin-top:20px;
+  width:90%;
+  max-width:600px;
+}
+.leaderboard h2{
+  text-align:center;
+  text-shadow:0 0 15px #0ff;
+}
+.leaderboard ul{
+  list-style:none;
+  padding-left:0;
+}
+
+.timer-ring{
+  position:relative;
+  width:150px; height:150px;
+  margin:0 auto;
+}
+.timer-ring svg { transform:rotate(-90deg); }
+.progress-circle{
+  transition: stroke-dashoffset 0.5s linear;
+}
+.progress-text{
+  position:absolute;
+  top:50%; left:50%;
+  transform:translate(-50%,-50%);
+  font-size:1.2rem;
+  font-weight:bold;
+  text-shadow:0 0 10px #0ff;
+}
+
+.chart-container{
+  width:90%;
+  max-width:600px;
+  margin-top:20px;
+  background:rgba(0,0,0,0.3);
+  border-radius:15px;
+  padding:10px;
+  box-shadow:0 0 20px #0ff;
+}
+</style>
+</head>
+<body>
+
+  <!-- Logo inside the page -->
+   <img src="image.png" alt="logo" class="logo">
+
+<h1>Ultimate Neon Multi-Player Hybrid Timer</h1>
+
+<!-- Add Player -->
+<div>
+  <input type="text" id="playerNameInput" placeholder="Enter Player Name"/>
+  <button onclick="addPlayer()">Add Player</button>
+</div>
+
+<!-- Global Controls -->
+<div>
+  <button class="control-all-btn" onclick="startAllPlayers()">Start All</button>
+  <button class="control-all-btn" onclick="pauseAllPlayers()">Pause All</button>
+  <button class="control-all-btn" onclick="resetAllPlayers()">Reset All</button>
+  <button class="control-all-btn delete-btn" onclick="deleteAllPlayers()">Delete All Players</button>
+</div>
+
+<!-- Player Cards -->
+<div class="player-container" id="playerContainer"></div>
+
+<!-- Leaderboard -->
+<div class="leaderboard">
+  <h2>Leaderboard</h2>
+  <ul id="leaderboardList"></ul>
+</div>
+
+<!-- Chart -->
+<div class="chart-container">
+  <h2>Lap Comparison Chart</h2>
+  <canvas id="lapChart"></canvas>
+</div>
+
+<audio id="alarmSound" src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg"></audio>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+/* ======================================================
+   ALL JAVASCRIPT COMBINED + DELETE FEATURES INCLUDED
+====================================================== */
+
+const playerContainer = document.getElementById('playerContainer');
+const leaderboardList = document.getElementById('leaderboardList');
+const alarmSound = document.getElementById('alarmSound');
+const lapChartCtx = document.getElementById('lapChart').getContext('2d');
+
+let players = [];
+
+let lapChart = new Chart(lapChartCtx, {
+  type: 'bar',
+  data: { labels: [], datasets: [] },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: true } },
+    scales: {
+      y: { beginAtZero: true, title: { display: true, text: 'Seconds' } }
+    }
+  }
+});
+
+/* ---------- Add Player ---------- */
+function addPlayer() {
+  const name = document.getElementById('playerNameInput').value.trim();
+  if (!name) return alert("Enter a name!");
+
+  const color = `hsl(${Math.random() * 360},80%,60%)`;
+
+  const player = { 
+    id: Date.now(), 
+    name,
+    h: 0, m: 0, s: 0, 
+    laps: [],
+    running: false,
+    interval: null,
+    color,
+    mode: "stopwatch"
+  };
+
+  players.push(player);
+
+  lapChart.data.datasets.push({
+    label: name,
+    data: [],
+    backgroundColor: color
+  });
+
+  lapChart.update();
+  document.getElementById('playerNameInput').value = '';
+
+  renderPlayers();
+  updateLeaderboard();
+}
+
+/* ---------- Rendering Player Cards ---------- */
+function renderPlayers() {
+  playerContainer.innerHTML = '';
+
+  players.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'player-card';
+    card.style.border = `3px solid ${p.color}`;
+
+    card.innerHTML = `
+      <h3 style="text-align:center">${p.name}</h3>
+
+      <div class="timer-ring">
+        <svg width="150" height="150">
+          <circle cx="75" cy="75" r="65" stroke="rgba(255,255,255,0.25)" stroke-width="10" fill="none"/>
+          <circle class="progress-circle" id="progress-${p.id}" cx="75" cy="75" r="65" stroke="${p.color}" stroke-width="10" fill="none" 
+              stroke-dasharray="409" stroke-dashoffset="409" stroke-linecap="round"/>
+        </svg>
+        <div class="progress-text" id="timer-${p.id}">00:00:00</div>
+      </div>
+
+      <div>
+        <button onclick="startTimer(${p.id})">Start</button>
+        <button onclick="pauseTimer(${p.id})">Pause</button>
+        <button onclick="resetTimer(${p.id})">Reset</button>
+        <button onclick="recordLap(${p.id})">Lap</button>
+        <button class="delete-btn" onclick="deletePlayer(${p.id})">Delete</button>
+      </div>
+
+      <ul class="laps-list" id="laps-${p.id}"></ul>
+
+      <div>
+        Mode:
+        <select onchange="changeMode(${p.id}, this.value)">
+          <option value="stopwatch">Stopwatch</option>
+          <option value="countdown">Countdown</option>
+          <option value="pomodoro">Pomodoro</option>
+          <option value="sequence">Sequence</option>
+        </select>
+      </div>
+
+      <div id="config-${p.id}"></div>
+    `;
+    playerContainer.appendChild(card);
+  });
+}
+
+/* ---------- Delete a Single Player ---------- */
+function deletePlayer(id){
+  players = players.filter(p => p.id !== id);
+
+  // remove from chart
+  lapChart.data.datasets = lapChart.data.datasets.filter(ds => ds.label !== id);
+
+  renderPlayers();
+  updateLeaderboard();
+  updateChart();
+}
+
+/* ---------- Delete All Players ---------- */
+function deleteAllPlayers(){
+  if(!confirm("Are you sure you want to delete ALL players?")) return;
+
+  players = [];
+  lapChart.data.datasets = [];
+  lapChart.update();
+
+  playerContainer.innerHTML = '';
+  leaderboardList.innerHTML = '';
+}
+
+/* ---------- Timer Operations ---------- */
+
+function updateDisplay(p) {
+  document.getElementById(`timer-${p.id}`).textContent =
+    `${String(p.h).padStart(2,'0')}:${String(p.m).padStart(2,'0')}:${String(p.s).padStart(2,'0')}`;
+}
+
+function tick(p) {
+  p.s++; 
+  if(p.s>=60){ p.s=0; p.m++; }
+  if(p.m>=60){ p.m=0; p.h++; }
+
+  updateDisplay(p);
+  updateProgressRing(p);
+}
+
+function startTimer(id) {
+  const p = players.find(x => x.id === id);
+  if(p.running) return;
+
+  p.running = true;
+
+  if (p.mode === 'stopwatch') 
+      p.interval = setInterval(() => tick(p), 1000);
+
+  if (p.mode === 'countdown') startCountdown(p);
+  if (p.mode === 'pomodoro') startPomodoro(p);
+  if (p.mode === 'sequence') startSequence(p);
+}
+
+function pauseTimer(id) {
+  const p = players.find(x => x.id === id);
+  p.running = false;
+  clearInterval(p.interval);
+}
+
+function resetTimer(id) {
+  const p = players.find(x => x.id === id);
+
+  clearInterval(p.interval);
+  p.running = false;
+
+  p.h = 0; p.m = 0; p.s = 0;
+  p.laps = [];
+
+  document.getElementById(`laps-${p.id}`).innerHTML = '';
+
+  updateDisplay(p);
+  updateProgressRing(p);
+  updateLeaderboard();
+  updateChart();
+}
+
+/* ---------- Lap Recording ---------- */
+function recordLap(id) {
+  const p = players.find(x => x.id === id);
+  const t = `${String(p.h).padStart(2,'0')}:${String(p.m).padStart(2,'0')}:${String(p.s).padStart(2,'0')}`;
+
+  p.laps.push(t);
+
+  const lapsList = document.getElementById(`laps-${p.id}`);
+  lapsList.innerHTML = '';
+  p.laps.forEach((l,i)=>{
+    const li = document.createElement('li');
+    li.textContent = `Lap ${i+1}: ${l}`;
+    lapsList.appendChild(li);
+  });
+
+  alarmSound.play();
+  updateLeaderboard();
+  updateChart();
+}
+
+/* ---------- Leaderboard ---------- */
+function updateLeaderboard() {
+  leaderboardList.innerHTML = '';
+
+  const sorted = [...players].sort((a,b)=>
+    (b.h*3600 + b.m*60 + b.s) - (a.h*3600 + a.m*60 + a.s)
+  );
+
+  sorted.forEach((p,i)=>{
+    const li = document.createElement('li');
+    li.textContent = `${i+1}. ${p.name} - ${String(p.h).padStart(2,'0')}:${String(p.m).padStart(2,'0')}:${String(p.s).padStart(2,'0')}`;
+    leaderboardList.appendChild(li);
+  });
+}
+
+/* ---------- Progress Ring ---------- */
+function updateProgressRing(p){
+  const circle = document.getElementById(`progress-${p.id}`);
+  const total = p.h*3600 + p.m*60 + p.s;
+  const max = 3600; 
+  const offset = 409 - Math.min(total,max)/max * 409;
+
+  circle.style.strokeDashoffset = offset;
+
+  if(p.running){
+    circle.style.filter = `drop-shadow(0 0 10px ${p.color}) drop-shadow(0 0 20px ${p.color})`;
+  } else {
+    circle.style.filter = 'none';
+  }
+}
+
+/* ---------- Chart Update ---------- */
+function updateChart(){
+  lapChart.data.labels = [];
+
+  const maxLaps = Math.max(...players.map(p => p.laps.length),0);
+
+  for(let i=0; i<maxLaps; i++){
+    lapChart.data.labels.push(`Lap ${i+1}`);
+  }
+
+  lapChart.data.datasets = players.map(p => ({
+    label: p.name,
+    backgroundColor: p.color,
+    data: p.laps.map(t=>{
+      const [h,m,s] = t.split(":").map(Number);
+      return h*3600 + m*60 + s;
+    })
+  }));
+
+  lapChart.update();
+}
+
+/* ---------- Modes ---------- */
+
+function changeMode(id,mode){
+  const p = players.find(x => x.id === id);
+  p.mode = mode;
+
+  const cfg = document.getElementById(`config-${id}`);
+  cfg.innerHTML = '';
+
+  if(mode === 'countdown'){
+    cfg.innerHTML = `
+      <input type="number" id="cdH-${id}" placeholder="HH"> :
+      <input type="number" id="cdM-${id}" placeholder="MM"> :
+      <input type="number" id="cdS-${id}" placeholder="SS">
+    `;
+  }
+  if(mode === 'pomodoro'){
+    cfg.innerHTML = `
+      Work(min): <input type="number" id="workMin-${id}" value="25">
+      Break(min): <input type="number" id="breakMin-${id}" value="5">
+    `;
+  }
+  if(mode === 'sequence'){
+    cfg.innerHTML = `
+      <textarea id="seqTimers-${id}" placeholder="HH:MM:SS per line"></textarea>
+    `;
+  }
+}
+
+function startCountdown(p){
+  p.h = Number(document.getElementById(`cdH-${p.id}`).value)||0;
+  p.m = Number(document.getElementById(`cdM-${p.id}`).value)||0;
+  p.s = Number(document.getElementById(`cdS-${p.id}`).value)||0;
+
+  p.interval = setInterval(()=>{
+    if(p.h===0 && p.m===0 && p.s===0){
+      clearInterval(p.interval);
+      alarmSound.play();
+      p.running = false;
+      return;
+    }
+
+    p.s--;
+    if(p.s<0){ p.s=59; p.m--; }
+    if(p.m<0 && p.h>0){ p.m=59; p.h--; }
+
+    updateDisplay(p);
+    updateProgressRing(p);
+  },1000);
+}
+
+function startPomodoro(p){
+  let work = Number(document.getElementById(`workMin-${p.id}`).value)||25;
+  let rest = Number(document.getElementById(`breakMin-${p.id}`).value)||5;
+
+  p.h = 0; 
+  p.m = work; 
+  p.s = 0;
+
+  let isWork = true;
+
+  p.interval = setInterval(()=>{
+    if(p.m===0 && p.s===0){
+      alarmSound.play();
+
+      if(isWork){
+        p.m = rest; 
+        isWork = false;
+      } else {
+        p.m = work;
+        isWork = true;
+      }
+
+      p.s = 0;
+      updateLeaderboard();
+    }
+
+    p.s--;
+    if(p.s<0){ p.s=59; p.m--; }
+
+    updateDisplay(p);
+    updateProgressRing(p);
+  },1000);
+}
+
+function startSequence(p){
+  let lines = document.getElementById(`seqTimers-${p.id}`).value
+      .split("\n").filter(x => x.trim() !== "");
+
+  if(lines.length === 0){
+    alert("Enter sequence timers!");
+    return;
+  }
+
+  let index = 0;
+
+  function runNext(){
+    if(index >= lines.length){
+      p.running = false;
+      return;
+    }
+
+    let [H,M,S] = lines[index].split(":").map(Number);
+
+    p.h = H||0; 
+    p.m = M||0; 
+    p.s = S||0;
+
+    p.interval = setInterval(()=>{
+      if(p.h===0 && p.m===0 && p.s===0){
+        clearInterval(p.interval);
+        index++;
+        runNext();
+        return;
+      }
+
+      p.s--;
+      if(p.s<0){ p.s=59; p.m--; }
+      if(p.m<0 && p.h>0){ p.m=59; p.h--; }
+
+      updateDisplay(p);
+      updateProgressRing(p);
+    },1000);
+  }
+
+  runNext();
+}
+
+/* ---------- Global Controls ---------- */
+function startAllPlayers(){ players.forEach(p => { if(!p.running) startTimer(p.id); }); }
+function pauseAllPlayers(){ players.forEach(p => pauseTimer(p.id)); }
+function resetAllPlayers(){ players.forEach(p => resetTimer(p.id)); }
+
+</script>
+<h6>produced by arogundade samuel</h6>
+</body>
+</html>
